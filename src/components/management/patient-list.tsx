@@ -1,10 +1,20 @@
 
 'use client';
 
+import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, Query } from 'firebase/firestore';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Loader2, User, Users, Folder, FileText } from 'lucide-react';
+import {
+  Table,
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+} from '@/components/ui/table';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Loader2, Users } from 'lucide-react';
 
 interface Patient {
   id: string;
@@ -16,6 +26,8 @@ interface Patient {
 }
 
 export function PatientList() {
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const firestore = useFirestore();
 
   const patientsQuery = useMemoFirebase(
@@ -23,63 +35,94 @@ export function PatientList() {
     [firestore]
   );
 
-  const { data: patients, isLoading } = useCollection<Patient>(patientsQuery as Query<Patient>);
+  const { data: allPatients, isLoading } = useCollection<Patient>(
+    patientsQuery as Query<Patient>
+  );
+
+  useEffect(() => {
+    if (allPatients) {
+      if (searchQuery.trim() === '') {
+        setFilteredPatients(allPatients);
+      } else {
+        handleSearch();
+      }
+    }
+  }, [allPatients, searchQuery]);
+
+  const handleSearch = () => {
+    if (!allPatients) return;
+    const lowercasedQuery = searchQuery.toLowerCase();
+    const results = allPatients.filter(
+      (patient) =>
+        patient.name.toLowerCase().includes(lowercasedQuery) ||
+        patient.contact.toLowerCase().includes(lowercasedQuery)
+    );
+    setFilteredPatients(results);
+  };
+  
+  const displayPatients = searchQuery.trim() === '' ? allPatients : filteredPatients;
 
   return (
-    <div className="space-y-8">
-        <div>
-            <h2 className="text-2xl font-bold flex items-center gap-2"><Users className="w-6 h-6" /> Patient Records</h2>
-            <p className="text-muted-foreground">Browse and manage patient information and reports.</p>
-        </div>
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-2xl font-bold flex items-center gap-2">
+          <Users className="w-6 h-6" /> Patient Records
+        </h2>
+        <p className="text-muted-foreground">
+          Browse and manage patient information.
+        </p>
+      </div>
 
-        {isLoading ? (
-            <div className="flex justify-center items-center h-40">
-                <Loader2 className="w-8 h-8 animate-spin text-primary" />
-            </div>
-        ) : patients && patients.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {patients.map(patient => (
-                    <Card key={patient.id} className="shadow-lg hover:shadow-xl transition-shadow cursor-pointer">
-                        <CardHeader>
-                            <CardTitle className="flex items-center gap-3">
-                                <Folder className="w-6 h-6 text-accent" />
-                                <span>{patient.name}</span>
-                            </CardTitle>
-                            <CardDescription>
-                                Patient Folder
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3 text-sm">
-                            <div>
-                                <p className="font-semibold text-muted-foreground">Gender</p>
-                                <p>{patient.gender}</p>
-                            </div>
-                            <div>
-                                <p className="font-semibold text-muted-foreground">Age</p>
-                                <p>{patient.age}</p>
-                            </div>
-                             <div>
-                                <p className="font-semibold text-muted-foreground">Contact</p>
-                                <p>{patient.contact}</p>
-                            </div>
-                            <div>
-                                <p className="font-semibold text-muted-foreground">Address</p>
-                                <p>{patient.address}</p>
-                            </div>
-                            <div className="border-t pt-4 mt-4">
-                                <h4 className="font-semibold mb-2 flex items-center gap-2"><FileText className="w-4 h-4" /> Reports</h4>
-                                <div className="text-muted-foreground italic">No reports uploaded.</div>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
-        ) : (
-            <div className="flex flex-col items-center justify-center h-40 border-2 border-dashed rounded-lg">
-                <p className="text-muted-foreground">No patients have been added yet.</p>
-                <p className="text-sm text-muted-foreground">Use the 'Add Patient' form to get started.</p>
-            </div>
-        )}
+      <div className="flex gap-2">
+        <Input
+          type="text"
+          placeholder="Search by name or contact..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          onKeyPress={(e) => e.key === 'Enter' && handleSearch()}
+          className="max-w-sm"
+        />
+        <Button onClick={handleSearch} className="bg-accent hover:bg-accent/90">Search Patients</Button>
+      </div>
+
+      {isLoading ? (
+        <div className="flex justify-center items-center h-40">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      ) : (
+        <div className="border rounded-lg shadow-sm">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Age</TableHead>
+                <TableHead>Gender</TableHead>
+                <TableHead>Contact</TableHead>
+                <TableHead>Address</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {displayPatients && displayPatients.length > 0 ? (
+                displayPatients.map((patient) => (
+                  <TableRow key={patient.id}>
+                    <TableCell className="font-medium">{patient.name}</TableCell>
+                    <TableCell>{patient.age}</TableCell>
+                    <TableCell>{patient.gender}</TableCell>
+                    <TableCell>{patient.contact}</TableCell>
+                    <TableCell>{patient.address}</TableCell>
+                  </TableRow>
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell colSpan={5} className="text-center h-24">
+                    No patients found.
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
     </div>
   );
 }
