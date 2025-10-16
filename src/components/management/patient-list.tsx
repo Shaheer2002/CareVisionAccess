@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Loader2, Users, FileText, Download } from 'lucide-react';
+import { Loader2, Users, FileText, Download, Link as LinkIcon } from 'lucide-react';
 import { Badge } from '../ui/badge';
 
 interface Report {
@@ -150,6 +150,12 @@ export function PatientList() {
                                        <p className="text-xs text-muted-foreground">
                                          Uploaded on: {new Date(report.uploadedAt).toLocaleDateString()}
                                        </p>
+                                       {report.url && (
+                                          <div className='flex items-center gap-1.5 text-xs text-muted-foreground mt-1'>
+                                            <LinkIcon className='w-3 h-3'/>
+                                            <a href={report.url} target='_blank' rel='noopener noreferrer' className='hover:underline truncate'>{report.url}</a>
+                                          </div>
+                                        )}
                                      </div>
                                    </div>
                                    <Button asChild variant="ghost" size="icon" disabled={!report.url}>
