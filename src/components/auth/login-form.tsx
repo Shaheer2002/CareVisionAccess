@@ -49,7 +49,7 @@ export function LoginForm() {
     } else if (accessInfo.role === 'Management') {
       router.push("/management");
     } else {
-      router.push("/dashboard");
+      router.push("/doctor");
     }
   };
 
@@ -101,7 +101,7 @@ export function LoginForm() {
 
   return (
     <Card className="w-full max-w-md shadow-2xl bg-card">
-      <CardHeader className="text-center">
+      <CardHeader className="text-center items-center">
         <Brand />
         <CardTitle className="text-3xl font-headline">Welcome Back</CardTitle>
         <CardDescription>Enter your credentials to access your account</CardDescription>
