@@ -39,7 +39,7 @@ const prompt = ai.definePrompt({
 The possible roles are Admin, Doctor, and Management.
 
 - If the email is 'admin@carevision.com', the role is Admin.
-- If the email is 'management@carevision.com', the role is Management.
+- If the email is 'management@carevision.com' or 'mgr@carevision.com', the role is Management.
 - For any other email, the role is Doctor.
 
 Email: {{{email}}}
