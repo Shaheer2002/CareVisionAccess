@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, query, where, Query } from 'firebase/firestore';
 import { Input } from '@/components/ui/input';
@@ -40,8 +40,21 @@ export default function DoctorDashboardPage() {
     patientsCollection as Query<Patient>
   );
 
+  useEffect(() => {
+    if (allPatients) {
+      if (searchQuery.trim() === '') {
+        setFilteredPatients(allPatients);
+      } else {
+        handleSearch();
+      }
+    }
+  }, [allPatients, searchQuery]);
+
   const handleSearch = () => {
-    if (!allPatients) return;
+    if (!allPatients) {
+        setFilteredPatients([]);
+        return;
+    };
     const lowercasedQuery = searchQuery.toLowerCase();
     const results = allPatients.filter(
       (patient) =>
@@ -50,6 +63,9 @@ export default function DoctorDashboardPage() {
     );
     setFilteredPatients(results);
   };
+  
+  const displayPatients = searchQuery.trim() === '' ? allPatients : filteredPatients;
+
 
   return (
     <div className="min-h-screen bg-background text-foreground p-8">
@@ -100,8 +116,8 @@ export default function DoctorDashboardPage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {filteredPatients.length > 0 ? (
-                      filteredPatients.map((patient) => (
+                    {(displayPatients ?? []).length > 0 ? (
+                      (displayPatients ?? []).map((patient) => (
                         <TableRow key={patient.id}>
                           <TableCell className="font-medium">{patient.name}</TableCell>
                           <TableCell>{patient.age}</TableCell>
