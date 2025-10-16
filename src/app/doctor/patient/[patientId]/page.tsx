@@ -3,7 +3,7 @@
 
 import { useMemo } from 'react';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { doc, Timestamp } from 'firebase/firestore';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -12,9 +12,9 @@ import Link from 'next/link';
 
 interface Report {
     name: string;
-    uploadedAt: string;
-    content?: string; // Now optional
-    url?: string | null; // Now optional
+    uploadedAt: Timestamp | string;
+    content?: string;
+    url?: string | null;
 }
 
 interface Patient {
@@ -26,6 +26,17 @@ interface Patient {
   address: string;
   reports?: Report[];
 }
+
+// Helper to convert timestamp to a readable date
+const formatDate = (timestamp: Timestamp | string) => {
+    if (timestamp instanceof Timestamp) {
+        return timestamp.toDate().toLocaleDateString();
+    }
+    if (typeof timestamp === 'string') {
+        return new Date(timestamp).toLocaleDateString();
+    }
+    return 'Invalid Date';
+};
 
 export default function PatientDetailPage() {
   const { patientId } = useParams();
@@ -118,7 +129,7 @@ export default function PatientDetailPage() {
                            <div className="flex-1">
                              <p className="font-semibold">{report.name}</p>
                              <p className="text-xs text-muted-foreground mb-2">
-                               Saved on: {new Date(report.uploadedAt).toLocaleDateString()}
+                               Saved on: {formatDate(report.uploadedAt)}
                              </p>
                              {report.content && (
                                 <p className="text-sm whitespace-pre-wrap">{report.content}</p>

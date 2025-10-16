@@ -19,7 +19,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useFirestore } from "@/firebase";
-import { collection, query, where, getDocs, arrayUnion, DocumentReference } from "firebase/firestore";
+import { collection, query, where, getDocs, arrayUnion, DocumentReference, Timestamp } from "firebase/firestore";
 import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const uploadReportSchema = z.object({
@@ -72,8 +72,8 @@ export function UploadReportForm() {
       const reportData = {
         name: data.reportName,
         content: data.reportContent,
-        uploadedAt: new Date().toISOString(),
-        url: null, // No longer using a URL
+        uploadedAt: Timestamp.now(), // Use Firestore Timestamp
+        url: null,
       };
 
       updateDocumentNonBlocking(patientDoc.ref as DocumentReference, {

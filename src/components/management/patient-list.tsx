@@ -3,7 +3,7 @@
 
 import { useState, useMemo, useEffect, Fragment } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, Query } from 'firebase/firestore';
+import { collection, query, Query, Timestamp } from 'firebase/firestore';
 import {
   Table,
   TableHeader,
@@ -20,7 +20,7 @@ import { Card, CardContent } from '../ui/card';
 
 interface Report {
     name: string;
-    uploadedAt: string;
+    uploadedAt: Timestamp | string; // Allow both for transition
     content: string;
     url: string | null;
 }
@@ -34,6 +34,17 @@ interface Patient {
   address: string;
   reports?: Report[];
 }
+
+// Helper to convert timestamp to a readable date
+const formatDate = (timestamp: Timestamp | string) => {
+    if (timestamp instanceof Timestamp) {
+        return timestamp.toDate().toLocaleDateString();
+    }
+    if (typeof timestamp === 'string') {
+        return new Date(timestamp).toLocaleDateString();
+    }
+    return 'Invalid Date';
+};
 
 export function PatientList() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -151,7 +162,7 @@ export function PatientList() {
                                         <div>
                                           <p className="font-semibold">{report.name}</p>
                                           <p className="text-xs text-muted-foreground mb-2">
-                                            Saved on: {new Date(report.uploadedAt).toLocaleDateString()}
+                                            Saved on: {formatDate(report.uploadedAt)}
                                           </p>
                                           <p className="text-sm whitespace-pre-wrap">{report.content}</p>
                                         </div>
