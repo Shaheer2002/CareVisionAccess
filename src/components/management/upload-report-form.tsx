@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -16,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { UploadCloud } from "lucide-react";
+import { useState } from "react";
 
 const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
@@ -26,6 +28,8 @@ type UploadReportFormValues = z.infer<typeof uploadReportSchema>;
 
 export function UploadReportForm() {
   const { toast } = useToast();
+  const [fileName, setFileName] = useState<string | null>(null);
+
   const form = useForm<UploadReportFormValues>({
     resolver: zodResolver(uploadReportSchema),
     defaultValues: {
@@ -41,6 +45,18 @@ export function UploadReportForm() {
       description: `Report for patient with contact ${data.contactNumber} has been successfully uploaded.`,
     });
     form.reset();
+    setFileName(null);
+  };
+
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      setFileName(files[0].name);
+      form.setValue("reportFile", files);
+    } else {
+      setFileName(null);
+      form.setValue("reportFile", undefined);
+    }
   };
 
   return (
@@ -75,10 +91,16 @@ export function UploadReportForm() {
                         <label htmlFor="dropzone-file" className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted">
                             <div className="flex flex-col items-center justify-center pt-5 pb-6">
                                 <UploadCloud className="w-8 h-8 mb-4 text-muted-foreground" />
-                                <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Choose Files</span> or drag and drop</p>
-                                <p className="text-xs text-muted-foreground">No file chosen</p>
+                                {fileName ? (
+                                    <p className="font-semibold text-foreground">{fileName}</p>
+                                ) : (
+                                    <>
+                                        <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Choose File</span> or drag and drop</p>
+                                        <p className="text-xs text-muted-foreground">PDF, PNG, JPG</p>
+                                    </>
+                                )}
                             </div>
-                            <Input id="dropzone-file" type="file" className="hidden" onChange={(e) => field.onChange(e.target.files)} />
+                            <Input id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
                         </label>
                     </div> 
                   </FormControl>
