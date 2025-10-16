@@ -48,8 +48,12 @@ export function LoginForm() {
         // 3. Store access info in sessionStorage
         sessionStorage.setItem("userAccessInfo", JSON.stringify(accessInfo));
         
-        // 4. Redirect to the dashboard
-        router.push("/dashboard");
+        // 4. Redirect based on role
+        if (accessInfo.role === 'Admin') {
+          router.push("/admin");
+        } else {
+          router.push("/dashboard");
+        }
       } else {
         throw new Error("Authentication failed. Please try again.");
       }
