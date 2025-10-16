@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useForm } from "react-hook-form";
@@ -44,7 +45,7 @@ export function AddPatientForm() {
     resolver: zodResolver(addPatientSchema),
     defaultValues: {
       name: "",
-      age: undefined,
+      age: '' as any, // Changed from undefined to empty string
       address: "",
       contact: "",
       gender: "Male",
@@ -98,7 +99,7 @@ export function AddPatientForm() {
                   <FormItem>
                     <FormLabel>Age</FormLabel>
                     <FormControl>
-                      <Input type="number" placeholder="Enter patient age" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} />
+                      <Input type="number" placeholder="Enter patient age" {...field} onChange={e => field.onChange(e.target.valueAsNumber || '')} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
