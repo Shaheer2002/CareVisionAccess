@@ -17,9 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { useFirestore, useUser } from "@/firebase";
+import { useFirestore, useUser, useStorage } from "@/firebase";
 import { collection, query, where, getDocs, doc, Timestamp, arrayUnion, updateDoc } from "firebase/firestore";
-import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Loader2 } from "lucide-react";
 import { getReportUploadPath } from "@/app/actions";
 
@@ -45,6 +45,7 @@ export function UploadReportForm() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const firestore = useFirestore();
+  const storage = useStorage();
   const { user } = useUser();
 
   const form = useForm<UploadReportFormValues>({
@@ -57,7 +58,7 @@ export function UploadReportForm() {
   });
   
   const onSubmit = async (data: UploadReportFormValues) => {
-    if (!firestore || !user) {
+    if (!firestore || !user || !storage) {
       toast({ variant: "destructive", title: "Error", description: "Could not connect to the database. Please try again later." });
       return;
     }
@@ -86,7 +87,6 @@ export function UploadReportForm() {
 
       // 2. Get a secure upload path from server action
       const storagePath = await getReportUploadPath(patientDoc.id, file.name);
-      const storage = getStorage();
       const storageRef = ref(storage, storagePath);
 
       // 3. Upload file to Cloud Storage
@@ -118,7 +118,7 @@ export function UploadReportForm() {
       let description = "An unexpected error occurred. Please try again.";
       if (error?.code?.includes("permission-denied")) {
         description = "You do not have permission to save this report."
-      } else if (error.message.includes('object-not-found')) {
+      } else if (error.message.includes('object-not-found') || error.code?.includes('storage/object-not-found')) {
         description = "Cloud Storage is not set up correctly. Please enable it in your Firebase project."
       }
       toast({
