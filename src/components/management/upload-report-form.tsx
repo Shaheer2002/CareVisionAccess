@@ -18,7 +18,7 @@ import { useToast } from "@/hooks/use-toast";
 import { UploadCloud } from "lucide-react";
 
 const uploadReportSchema = z.object({
-  patientId: z.string().min(1, "Patient ID is required."),
+  contactNumber: z.string().min(1, "Contact number is required."),
   reportFile: z.any().refine((files) => files?.length > 0, "Report file is required."),
 });
 
@@ -29,7 +29,7 @@ export function UploadReportForm() {
   const form = useForm<UploadReportFormValues>({
     resolver: zodResolver(uploadReportSchema),
     defaultValues: {
-      patientId: "",
+      contactNumber: "",
       reportFile: undefined,
     },
   });
@@ -38,7 +38,7 @@ export function UploadReportForm() {
     console.log(data);
     toast({
       title: "Report Uploaded",
-      description: `Report for patient ${data.patientId} has been successfully uploaded.`,
+      description: `Report for patient with contact ${data.contactNumber} has been successfully uploaded.`,
     });
     form.reset();
   };
@@ -53,12 +53,12 @@ export function UploadReportForm() {
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
               control={form.control}
-              name="patientId"
+              name="contactNumber"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Patient ID</FormLabel>
+                  <FormLabel>Patient Contact Number</FormLabel>
                   <FormControl>
-                    <Input placeholder="Enter patient ID" {...field} />
+                    <Input placeholder="Enter patient contact number" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

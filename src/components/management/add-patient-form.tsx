@@ -22,10 +22,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useFirestore } from "@/firebase";
+import { collection } from "firebase/firestore";
+import { addDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const addPatientSchema = z.object({
   name: z.string().min(1, "Patient name is required."),
-  age: z.string().min(1, "Age is required."),
+  age: z.coerce.number().positive("Age must be a positive number."),
   address: z.string().min(1, "Address is required."),
   contact: z.string().min(1, "Contact is required."),
   gender: z.string().min(1, "Gender is required."),
@@ -35,11 +38,13 @@ type AddPatientFormValues = z.infer<typeof addPatientSchema>;
 
 export function AddPatientForm() {
   const { toast } = useToast();
+  const firestore = useFirestore();
+  
   const form = useForm<AddPatientFormValues>({
     resolver: zodResolver(addPatientSchema),
     defaultValues: {
       name: "",
-      age: "",
+      age: undefined,
       address: "",
       contact: "",
       gender: "Male",
@@ -47,7 +52,16 @@ export function AddPatientForm() {
   });
 
   const onSubmit = (data: AddPatientFormValues) => {
-    console.log(data);
+    if (!firestore) {
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Firestore is not available. Please try again later.",
+        });
+        return;
+    }
+    const patientsCollection = collection(firestore, "patients");
+    addDocumentNonBlocking(patientsCollection, data);
     toast({
       title: "Patient Added",
       description: `${data.name} has been successfully added.`,
@@ -84,7 +98,7 @@ export function AddPatientForm() {
                   <FormItem>
                     <FormLabel>Age</FormLabel>
                     <FormControl>
-                      <Input placeholder="Enter patient age" {...field} />
+                      <Input type="number" placeholder="Enter patient age" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
