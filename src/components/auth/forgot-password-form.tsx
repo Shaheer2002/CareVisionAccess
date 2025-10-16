@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -42,6 +43,9 @@ export function ForgotPasswordForm() {
   const onSubmit = async (data: ForgotPasswordFormValues) => {
     setIsLoading(true);
     try {
+      if (!auth) {
+        throw new Error("Authentication service is not available.");
+      }
       await sendPasswordResetEmail(auth, data.email);
       toast({
         title: "Password Reset Email Sent",
