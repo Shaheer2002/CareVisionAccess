@@ -34,11 +34,17 @@ const prompt = ai.definePrompt({
   name: 'determineUserAccessPrompt',
   input: {schema: UserAccessInputSchema},
   output: {schema: UserAccessOutputSchema},
-  prompt: `You are an access control system. Given a user's email, determine their role and what features they should have access to. The possible roles are Admin, Doctor, and Management.
+  prompt: `You are an access control system. Given a user's email, determine their role and what features they should have access to.
+
+The possible roles are Admin, Doctor, and Management.
+
+- If the email is 'admin@carevision.com', the role is Admin.
+- If the email is 'management@carevision.com', the role is Management.
+- For any other email, the role is Doctor.
 
 Email: {{{email}}}
 
-Return a JSON object that include their role (Admin, Doctor or Management) and a list of features.
+Return a JSON object that include their role and a list of features.
 
 For Admin, features are: ["User Management", "Role Assignment", "System Configuration"].
 For Doctor, features are: ["Patient Records", "Appointment Scheduling", "Medical Diagnosis"].
