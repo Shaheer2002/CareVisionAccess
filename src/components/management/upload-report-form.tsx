@@ -104,7 +104,7 @@ export function UploadReportForm() {
       toast({
         variant: "destructive",
         title: "Operation Failed",
-        description: "An error occurred while uploading the report.",
+        description: "An error occurred while uploading the file.",
       });
     } finally {
       setIsLoading(false);
