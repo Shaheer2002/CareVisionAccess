@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-**Care Vision Access** is a modern, role-based web application designed for a healthcare setting. It provides secure and segregated access to patient data and administrative functionalities for different user roles within the organization. The application is built on a robust tech stack, leveraging Next.js for the frontend, Firebase for backend services (Authentication, Firestore, Storage), and Genkit for AI-powered role determination.
+**Care Vision Access** is a modern, role-based web application designed for a healthcare setting. It provides secure and segregated access to patient data and administrative functionalities for different user roles within the organization. The application is built on a robust tech stack, leveraging Next.js for the frontend, Firebase for backend services (Authentication, Firestore), and Genkit for AI-powered role determination.
 
 The core premise is to ensure that users can only access the data and tools relevant to their specific role, creating a secure and efficient workflow.
 
@@ -14,8 +14,7 @@ The core premise is to ensure that users can only access the data and tools rele
 -   **UI**: [React](https://react.dev/), [ShadCN UI](https://ui.shadcn.com/), [Tailwind CSS](https://tailwindcss.com/)
 -   **Backend-as-a-Service (BaaS)**: [Firebase](https://firebase.google.com/)
     -   **Authentication**: Secure email/password login.
-    -   **Database**: [Firestore](https://firebase.google.com/docs/firestore) for storing user and patient data.
-    -   **File Storage**: [Firebase Storage](https://firebase.google.com/docs/storage) for patient medical reports.
+    -   **Database**: [Firestore](https://firebase.google.com/docs/firestore) for storing user and patient data, including text-based medical reports.
 -   **Generative AI**: [Genkit (Google AI)](https://firebase.google.com/docs/genkit) for dynamic role assignment.
 -   **Styling**: Tailwind CSS with CSS-in-JS.
 -   **Form Management**: [React Hook Form](https://react-hook-form.com/) & [Zod](https://zod.dev/) for validation.
@@ -36,7 +35,7 @@ The core premise is to ensure that users can only access the data and tools rele
       [Redirects to] -> /admin | /management | /doctor
                             |         |           |
                             v         v           v
-                          [Firestore & Firebase Storage]
+                                 [Firestore]
 ```
 
 ---
@@ -59,7 +58,7 @@ The application defines three distinct user roles, each with a specific set of p
 -   **Dashboard:** `/management`
 -   **Functionalities:**
     -   **Add New Patients:** Can add new patient records to the Firestore database. This includes name, age, gender, contact, and address.
-    -   **Upload Patient Reports:** Can upload medical reports (e.g., PDFs, images) for any patient. The system links the uploaded file to the patient's record.
+    -   **Save Patient Reports:** Can save text-based medical reports for any patient directly into their Firestore record.
     -   **View Patient Records:** Can view a complete list of all patients in a searchable table, providing a comprehensive overview of the patient database.
 
 ### 3.3. Doctor
@@ -69,7 +68,7 @@ The application defines three distinct user roles, each with a specific set of p
 -   **Functionalities:**
     -   **Search Patients:** Can search for specific patients by name or contact number. The dashboard displays a real-time list of matching patients from Firestore.
     -   **View Patient Details:** Can click on a patient to navigate to a detailed view, showing their personal information.
-    -   **Access Reports:** Can view and download all medical reports that have been uploaded for a patient by the Management team.
+    -   **Access Reports:** Can view all medical reports that have been saved for a patient by the Management team.
 
 ---
 
@@ -95,14 +94,9 @@ This AI-driven approach makes the access control logic flexible and easy to modi
 
 -   **`patients/{patientId}`**: A collection to store individual patient documents.
     -   **Fields:** `name`, `age`, `gender`, `contact`, `address`.
-    -   **Sub-collection/Array:** Each patient document contains a `reports` array, where each object has a `name`, `uploadedAt` timestamp, and the `url` of the report stored in Firebase Storage.
+    -   **Sub-collection/Array:** Each patient document contains a `reports` array, where each object has a `name`, `uploadedAt` timestamp, and the text `content` of the report.
 -   **`users/{userId}`**: Stores basic user profile information.
 -   **`roles_admin/{userId}`**: A collection used for existence-based role checks in security rules to grant admin privileges.
-
-### 5.2. Firebase Storage
-
--   **Path:** `reports/{patientId}/`
--   **Usage:** All patient medical reports are uploaded to this directory. Each patient has a folder named with their unique ID to keep files organized.
 
 ---
 
@@ -111,7 +105,7 @@ This AI-driven approach makes the access control logic flexible and easy to modi
 ### Prerequisites
 
 -   Node.js and npm installed.
--   A Firebase project with **Authentication**, **Firestore**, and **Storage** enabled.
+-   A Firebase project with **Authentication** and **Firestore** enabled.
 
 ### Setup Instructions
 
