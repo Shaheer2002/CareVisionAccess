@@ -6,13 +6,14 @@ import { doc } from 'firebase/firestore';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, FileText, Download, Link as LinkIcon } from 'lucide-react';
+import { Loader2, ArrowLeft, FileText } from 'lucide-react';
 import Link from 'next/link';
 
 interface Report {
     name: string;
     uploadedAt: string;
-    url: string;
+    content: string;
+    url: string | null;
 }
 
 interface Patient {
@@ -100,43 +101,35 @@ export default function PatientDetailPage() {
         <div className="md:col-span-2">
           <Card className="shadow-lg">
             <CardHeader>
-              <CardTitle>Uploaded Reports</CardTitle>
+              <CardTitle>Saved Reports</CardTitle>
               <CardDescription>
-                Medical reports uploaded by the management team.
+                Medical reports saved by the management team.
               </CardDescription>
             </CardHeader>
             <CardContent>
               {patient.reports && patient.reports.length > 0 ? (
-                <ul className="space-y-3">
+                <div className="space-y-4">
                   {patient.reports.map((report, index) => (
-                    <li key={index} className="flex items-center justify-between p-3 rounded-lg border bg-card/50">
-                      <div className='flex items-center gap-3'>
-                        <FileText className="w-5 h-5 text-primary" />
-                        <div>
-                          <p className="font-medium">{report.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            Uploaded on: {new Date(report.uploadedAt).toLocaleDateString()}
-                          </p>
-                          {report.url && (
-                              <div className='flex items-center gap-1.5 text-xs text-muted-foreground mt-1'>
-                                <LinkIcon className='w-3 h-3'/>
-                                <a href={report.url} target='_blank' rel='noopener noreferrer' className='hover:underline truncate'>{report.url}</a>
-                              </div>
-                            )}
-                        </div>
-                      </div>
-                      <Button asChild variant="ghost" size="icon" disabled={!report.url}>
-                        <a href={report.url} target="_blank" rel="noopener noreferrer">
-                          <Download className="w-5 h-5"/>
-                        </a>
-                      </Button>
-                    </li>
+                    <Card key={index}>
+                      <CardContent className="p-4">
+                         <div className='flex items-start gap-3'>
+                           <FileText className="w-5 h-5 text-primary mt-1" />
+                           <div>
+                             <p className="font-semibold">{report.name}</p>
+                             <p className="text-xs text-muted-foreground mb-2">
+                               Saved on: {new Date(report.uploadedAt).toLocaleDateString()}
+                             </p>
+                             <p className="text-sm whitespace-pre-wrap">{report.content}</p>
+                           </div>
+                         </div>
+                      </CardContent>
+                    </Card>
                   ))}
-                </ul>
+                </div>
               ) : (
                 <div className="flex items-center justify-center h-40 border-2 border-dashed rounded-lg">
                   <p className="text-muted-foreground">
-                    No reports uploaded for this patient yet.
+                    No reports saved for this patient yet.
                   </p>
                 </div>
               )}

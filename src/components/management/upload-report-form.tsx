@@ -14,40 +14,39 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
-import { UploadCloud } from "lucide-react";
 import { useState } from "react";
-import { useFirestore, useStorage } from "@/firebase";
+import { useFirestore } from "@/firebase";
 import { collection, query, where, getDocs, arrayUnion, DocumentReference } from "firebase/firestore";
-import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
-  reportFile: z.any().refine((files) => files?.length > 0, "Report file is required."),
+  reportName: z.string().min(1, "Report name is required."),
+  reportContent: z.string().min(1, "Report content is required."),
 });
 
 type UploadReportFormValues = z.infer<typeof uploadReportSchema>;
 
 export function UploadReportForm() {
   const { toast } = useToast();
-  const [fileName, setFileName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const firestore = useFirestore();
-  const storage = useStorage();
 
   const form = useForm<UploadReportFormValues>({
     resolver: zodResolver(uploadReportSchema),
     defaultValues: {
       contactNumber: "",
-      reportFile: undefined,
+      reportName: "",
+      reportContent: "",
     },
   });
 
   const onSubmit = async (data: UploadReportFormValues) => {
-    if (!firestore || !storage) {
-      toast({ variant: "destructive", title: "Error", description: "Firebase services not available." });
+    if (!firestore) {
+      toast({ variant: "destructive", title: "Error", description: "Firestore service not available." });
       return;
     }
 
@@ -69,63 +68,40 @@ export function UploadReportForm() {
       }
       
       const patientDoc = querySnapshot.docs[0];
-      const reportFile = data.reportFile[0];
-      const reportFileName = reportFile.name;
       
-      // Create a storage reference
-      const reportStorageRef = storageRef(storage, `reports/${patientDoc.id}/${Date.now()}_${reportFileName}`);
-
-      // Upload file
-      await uploadBytes(reportStorageRef, reportFile);
-
-      // Get download URL
-      const downloadURL = await getDownloadURL(reportStorageRef);
-
       const reportData = {
-        name: reportFileName,
+        name: data.reportName,
+        content: data.reportContent,
         uploadedAt: new Date().toISOString(),
-        url: downloadURL,
+        url: null, // No longer using a URL
       };
 
-      // Use the non-blocking update function with error handling
       updateDocumentNonBlocking(patientDoc.ref as DocumentReference, {
         reports: arrayUnion(reportData)
       });
       
       toast({
-        title: "Report Upload Initiated",
-        description: `Report for patient ${patientDoc.data().name} is being uploaded.`,
+        title: "Report Save Initiated",
+        description: `Report for patient ${patientDoc.data().name} is being saved.`,
       });
 
       form.reset();
-      setFileName(null);
     } catch (error) {
-      console.error("Error uploading report:", error);
+      console.error("Error saving report:", error);
       toast({
         variant: "destructive",
         title: "Operation Failed",
-        description: "An error occurred while uploading the file.",
+        description: "An error occurred while saving the report.",
       });
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files;
-    if (files && files.length > 0) {
-      setFileName(files[0].name);
-      form.setValue("reportFile", files, { shouldValidate: true });
-    } else {
-      setFileName(null);
-      form.setValue("reportFile", undefined, { shouldValidate: true });
-    }
-  };
-
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Upload Reports</CardTitle>
+        <CardTitle>Save New Report</CardTitle>
       </CardHeader>
       <CardContent>
         <Form {...form}>
@@ -145,27 +121,29 @@ export function UploadReportForm() {
             />
             <FormField
               control={form.control}
-              name="reportFile"
-              render={() => (
+              name="reportName"
+              render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Report File</FormLabel>
+                  <FormLabel>Report Name</FormLabel>
                   <FormControl>
-                    <div className="flex items-center justify-center w-full">
-                        <label htmlFor="dropzone-file" className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted">
-                            <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                <UploadCloud className="w-8 h-8 mb-4 text-muted-foreground" />
-                                {fileName ? (
-                                    <p className="font-semibold text-foreground">{fileName}</p>
-                                ) : (
-                                    <>
-                                        <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Choose File</span> or drag and drop</p>
-                                        <p className="text-xs text-muted-foreground">PDF, PNG, JPG</p>
-                                    </>
-                                )}
-                            </div>
-                            <Input id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
-                        </label>
-                    </div> 
+                    <Input placeholder="e.g., Blood Test Results" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="reportContent"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Report Content</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Paste the report text here..."
+                      className="min-h-[150px]"
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -173,7 +151,7 @@ export function UploadReportForm() {
             />
             <div className="flex justify-start">
               <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading}>
-                {isLoading ? "Uploading..." : "Upload Reports"}
+                {isLoading ? "Saving..." : "Save Report"}
               </Button>
             </div>
           </form>

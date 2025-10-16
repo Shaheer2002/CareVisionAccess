@@ -14,13 +14,15 @@ import {
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Loader2, Users, FileText, Download, Link as LinkIcon } from 'lucide-react';
+import { Loader2, Users, FileText } from 'lucide-react';
 import { Badge } from '../ui/badge';
+import { Card, CardContent } from '../ui/card';
 
 interface Report {
     name: string;
     uploadedAt: string;
-    url: string;
+    content: string;
+    url: string | null;
 }
 
 interface Patient {
@@ -137,35 +139,27 @@ export function PatientList() {
                     {expandedPatientId === patient.id && (
                       <TableRow className="bg-muted/50">
                         <TableCell colSpan={6} className="p-0">
-                          <div className="p-4">
-                            <h4 className="font-semibold mb-3">Uploaded Reports for {patient.name}</h4>
+                          <div className="p-4 space-y-4">
+                            <h4 className="font-semibold">Reports for {patient.name}</h4>
                             {patient.reports && patient.reports.length > 0 ? (
-                               <ul className="space-y-2">
+                               <div className="space-y-3">
                                {patient.reports.map((report, index) => (
-                                 <li key={index} className="flex items-center justify-between p-2 rounded-md border bg-card">
-                                   <div className='flex items-center gap-3'>
-                                     <FileText className="w-5 h-5 text-primary" />
-                                     <div>
-                                       <p className="font-medium text-sm">{report.name}</p>
-                                       <p className="text-xs text-muted-foreground">
-                                         Uploaded on: {new Date(report.uploadedAt).toLocaleDateString()}
-                                       </p>
-                                       {report.url && (
-                                          <div className='flex items-center gap-1.5 text-xs text-muted-foreground mt-1'>
-                                            <LinkIcon className='w-3 h-3'/>
-                                            <a href={report.url} target='_blank' rel='noopener noreferrer' className='hover:underline truncate'>{report.url}</a>
-                                          </div>
-                                        )}
-                                     </div>
-                                   </div>
-                                   <Button asChild variant="ghost" size="icon" disabled={!report.url}>
-                                     <a href={report.url} target="_blank" rel="noopener noreferrer">
-                                       <Download className="w-5 h-5"/>
-                                     </a>
-                                   </Button>
-                                 </li>
+                                 <Card key={index}>
+                                   <CardContent className="p-4">
+                                      <div className='flex items-start gap-3'>
+                                        <FileText className="w-5 h-5 text-primary mt-1" />
+                                        <div>
+                                          <p className="font-semibold">{report.name}</p>
+                                          <p className="text-xs text-muted-foreground mb-2">
+                                            Saved on: {new Date(report.uploadedAt).toLocaleDateString()}
+                                          </p>
+                                          <p className="text-sm whitespace-pre-wrap">{report.content}</p>
+                                        </div>
+                                      </div>
+                                   </CardContent>
+                                 </Card>
                                ))}
-                             </ul>
+                             </div>
                             ) : (
                               <p className="text-sm text-muted-foreground text-center p-4">
                                 No reports found for this patient.

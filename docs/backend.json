@@ -75,6 +75,9 @@
               "name": {
                 "type": "string"
               },
+              "content": {
+                "type": "string"
+              },
               "uploadedAt": {
                 "type": "string",
                 "format": "date-time"
@@ -84,7 +87,7 @@
                 "format": "uri"
               }
             },
-            "required": ["name", "uploadedAt"]
+            "required": ["name", "content", "uploadedAt"]
           }
         }
       },
