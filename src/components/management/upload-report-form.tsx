@@ -17,11 +17,9 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
-import { collection, query, where, getDocs, doc, Timestamp, getDoc } from "firebase/firestore";
+import { useFirestore, useUser } from "@/firebase";
+import { collection, query, where, getDocs, doc, Timestamp, arrayUnion, updateDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
-import { errorEmitter } from "@/firebase/error-emitter";
-import { FirestorePermissionError } from "@/firebase/errors";
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
 const ACCEPTED_FILE_TYPES = ["application/pdf"];
@@ -30,7 +28,7 @@ const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
   reportName: z.string().min(1, "Report name is required."),
   reportFile: z
-    .custom<FileList>()
+    .any()
     .refine((files) => files?.length === 1, "PDF file is required.")
     .refine((files) => files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 1MB.`)
     .refine(
@@ -52,7 +50,6 @@ export function UploadReportForm() {
     defaultValues: {
       contactNumber: "",
       reportName: "",
-      reportFile: undefined,
     },
   });
 
@@ -110,11 +107,11 @@ export function UploadReportForm() {
         url: null,
       };
 
-      const updatedReports = [...(patientData.reports || []), newReport];
-      
       const docRef = doc(firestore, "patients", patientDoc.id);
-
-      setDocumentNonBlocking(docRef, { reports: updatedReports }, { merge: true });
+      
+      await updateDoc(docRef, {
+        reports: arrayUnion(newReport),
+      });
       
       toast({
         title: "Report Saved",
@@ -123,17 +120,11 @@ export function UploadReportForm() {
 
       form.reset();
     } catch (error: any) {
-      // This catch block is for client-side errors like file reading or finding the patient.
-      // Firestore permission errors are handled by the non-blocking update function.
       console.error("Error saving report:", error);
-      
       let description = "An unexpected error occurred. Please try again.";
-      if (error.message.includes('FileReader')) {
-        description = "Could not read the selected file.";
-      } else if (error instanceof z.ZodError) {
-        description = "The file may be too large or not a valid PDF.";
+      if (error?.code?.includes("permission-denied")) {
+        description = "You do not have permission to save this report."
       }
-      
       toast({
         variant: "destructive",
         title: "Operation Failed",
@@ -178,26 +169,17 @@ export function UploadReportForm() {
                 </FormItem>
               )}
             />
-             <FormField
-              control={form.control}
-              name="reportFile"
-              render={({ field: { onChange, ...fieldProps } }) => (
-                <FormItem>
-                  <FormLabel>Report PDF</FormLabel>
-                  <FormControl>
-                    <Input 
-                      type="file" 
-                      accept="application/pdf"
-                      {...fieldProps}
-                      onChange={(e) => {
-                        onChange(e.target.files);
-                      }}
+             <FormItem>
+                <FormLabel>Report PDF</FormLabel>
+                <FormControl>
+                    <Input
+                    type="file"
+                    accept="application/pdf"
+                    {...form.register("reportFile")}
                     />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                </FormControl>
+                <FormMessage>{form.formState.errors.reportFile?.message?.toString()}</FormMessage>
+            </FormItem>
             <div className="flex justify-start">
               <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading}>
                 {isLoading ? (
