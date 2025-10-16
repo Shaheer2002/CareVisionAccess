@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useFirestore, useUser } from "@/firebase";
-import { collection, query, where, getDocs, updateDoc, arrayUnion, DocumentReference, Timestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, updateDoc, arrayUnion, DocumentReference, Timestamp, doc, setDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
@@ -95,20 +95,22 @@ export function UploadReportForm() {
       }
       
       const patientDoc = querySnapshot.docs[0];
+      const patientData = patientDoc.data();
       
       const file = data.reportFile[0];
       const dataUri = await fileToDataUri(file);
 
-      const reportData = {
+      const newReport = {
         name: data.reportName,
-        content: dataUri, // Store the Base64 data URI
+        content: dataUri,
         uploadedAt: Timestamp.now(),
         url: null,
       };
 
-      await updateDoc(patientDoc.ref as DocumentReference, {
-        reports: arrayUnion(reportData)
-      });
+      const updatedReports = [...(patientData.reports || []), newReport];
+      
+      const docRef = doc(firestore, "patients", patientDoc.id);
+      setDoc(docRef, { reports: updatedReports }, { merge: true });
       
       toast({
         title: "Report Saved",
