@@ -38,13 +38,9 @@ export function LoginForm() {
 
   const handleSuccessfulLogin = async (email: string) => {
     try {
-      // Get role and features from GenAI tool via Server Action
       const accessInfo = await determineUserAccess(email);
-      
-      // Store access info in sessionStorage
       sessionStorage.setItem("userAccessInfo", JSON.stringify(accessInfo));
       
-      // Redirect based on role
       if (accessInfo.role === 'Admin') {
         router.push("/admin");
       } else if (accessInfo.role === 'Management') {
