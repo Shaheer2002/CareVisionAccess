@@ -132,7 +132,7 @@ export function UploadReportForm() {
             <FormField
               control={form.control}
               name="reportFile"
-              render={() => (
+              render={({ field }) => (
                 <FormItem>
                   <FormLabel>Report File</FormLabel>
                   <FormControl>
@@ -149,7 +149,10 @@ export function UploadReportForm() {
                                     </>
                                 )}
                             </div>
-                            <Input id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
+                            <Input id="dropzone-file" type="file" className="hidden" onChange={(e) => {
+                              handleFileChange(e);
+                              field.onChange(e.target.files);
+                            }} />
                         </label>
                     </div> 
                   </FormControl>
