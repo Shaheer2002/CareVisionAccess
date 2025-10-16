@@ -18,8 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useFirestore, useUser } from "@/firebase";
-import { collection, query, where, getDocs, arrayUnion, DocumentReference, Timestamp } from "firebase/firestore";
-import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { collection, query, where, getDocs, updateDoc, arrayUnion, DocumentReference, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
@@ -107,13 +106,13 @@ export function UploadReportForm() {
         url: null,
       };
 
-      updateDocumentNonBlocking(patientDoc.ref as DocumentReference, {
+      await updateDoc(patientDoc.ref as DocumentReference, {
         reports: arrayUnion(reportData)
       });
       
       toast({
-        title: "Report Save Initiated",
-        description: `Report for patient ${patientDoc.data().name} is being saved.`,
+        title: "Report Saved",
+        description: `Report for patient ${patientDoc.data().name} has been saved.`,
       });
 
       form.reset();
