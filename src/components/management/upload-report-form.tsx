@@ -19,9 +19,11 @@ import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useFirestore, useUser } from "@/firebase";
 import { collection, query, where, getDocs, doc, Timestamp, arrayUnion, updateDoc } from "firebase/firestore";
+import { getStorage, ref, uploadBytes, getDownloadURL } from "firebase/storage";
 import { Loader2 } from "lucide-react";
+import { getReportUploadPath } from "@/app/actions";
 
-const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
 const ACCEPTED_FILE_TYPES = ["application/pdf"];
 
 const uploadReportSchema = z.object({
@@ -30,7 +32,7 @@ const uploadReportSchema = z.object({
   reportFile: z
     .any()
     .refine((files) => files?.length === 1, "PDF file is required.")
-    .refine((files) => files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 1MB.`)
+    .refine((files) => files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 5MB.`)
     .refine(
       (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
       "Only .pdf files are accepted."
@@ -50,36 +52,20 @@ export function UploadReportForm() {
     defaultValues: {
       contactNumber: "",
       reportName: "",
+      reportFile: undefined
     },
   });
-
-  const fileToDataUri = (file: File): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  };
-
+  
   const onSubmit = async (data: UploadReportFormValues) => {
-    if (!firestore) {
-      toast({ variant: "destructive", title: "Error", description: "Firestore service not available." });
+    if (!firestore || !user) {
+      toast({ variant: "destructive", title: "Error", description: "Could not connect to the database. Please try again later." });
       return;
-    }
-    
-    if (!user) {
-        toast({
-          variant: "destructive",
-          title: "Authentication Error",
-          description: "You must be logged in to save a report.",
-        });
-        return;
     }
 
     setIsLoading(true);
     
     try {
+      // 1. Find patient
       const patientsRef = collection(firestore, "patients");
       const q = query(patientsRef, where("contact", "==", data.contactNumber));
       const querySnapshot = await getDocs(q);
@@ -96,19 +82,27 @@ export function UploadReportForm() {
       
       const patientDoc = querySnapshot.docs[0];
       const patientData = patientDoc.data();
-      
-      const file = data.reportFile[0];
-      const dataUri = await fileToDataUri(file);
+      const file: File = data.reportFile[0];
 
+      // 2. Get a secure upload path from server action
+      const storagePath = await getReportUploadPath(patientDoc.id, file.name);
+      const storage = getStorage();
+      const storageRef = ref(storage, storagePath);
+
+      // 3. Upload file to Cloud Storage
+      const uploadResult = await uploadBytes(storageRef, file);
+      const downloadURL = await getDownloadURL(uploadResult.ref);
+
+      // 4. Create new report object with the URL
       const newReport = {
         name: data.reportName,
-        content: dataUri,
         uploadedAt: Timestamp.now(),
-        url: null,
+        url: downloadURL,
+        content: null, // No longer storing content in Firestore
       };
 
+      // 5. Update Firestore document with the new report URL
       const docRef = doc(firestore, "patients", patientDoc.id);
-      
       await updateDoc(docRef, {
         reports: arrayUnion(newReport),
       });
@@ -124,6 +118,8 @@ export function UploadReportForm() {
       let description = "An unexpected error occurred. Please try again.";
       if (error?.code?.includes("permission-denied")) {
         description = "You do not have permission to save this report."
+      } else if (error.message.includes('object-not-found')) {
+        description = "Cloud Storage is not set up correctly. Please enable it in your Firebase project."
       }
       toast({
         variant: "destructive",
@@ -169,17 +165,23 @@ export function UploadReportForm() {
                 </FormItem>
               )}
             />
-             <FormItem>
-                <FormLabel>Report PDF</FormLabel>
-                <FormControl>
+             <FormField
+              control={form.control}
+              name="reportFile"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Report PDF</FormLabel>
+                  <FormControl>
                     <Input
-                    type="file"
-                    accept="application/pdf"
-                    {...form.register("reportFile")}
+                      type="file"
+                      accept="application/pdf"
+                      onChange={(e) => field.onChange(e.target.files)}
                     />
-                </FormControl>
-                <FormMessage>{form.formState.errors.reportFile?.message?.toString()}</FormMessage>
-            </FormItem>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <div className="flex justify-start">
               <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading}>
                 {isLoading ? (
