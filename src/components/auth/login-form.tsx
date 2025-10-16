@@ -65,7 +65,7 @@ export function LoginForm() {
       }
     } catch (error: any) {
       // 2. If sign-in fails because the user doesn't exist, create a new user
-      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found') {
+      if (error.code === 'auth/user-not-found') {
         try {
           const newUserCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
           if (newUserCredential.user && newUserCredential.user.email) {
@@ -91,7 +91,7 @@ export function LoginForm() {
         toast({
           variant: "destructive",
           title: "Login Failed",
-          description: error.message || "An unexpected error occurred.",
+          description: "Invalid credentials or another error occurred.",
         });
       }
     } finally {
