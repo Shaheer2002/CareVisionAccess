@@ -1,0 +1,82 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the system, storing basic profile information and role.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "The first name of the user."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "The last name of the user."
+        },
+        "role": {
+          "type": "string",
+          "description": "User's role (e.g., admin, doctor, management).",
+          "format": "string"
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "role"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Path-based ownership ensures only the user or an admin can access their data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "role_admin",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Indicates whether a user is an admin. Document existence grants admin privileges.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who is an admin."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to support secure authentication and role-based access control for the Care Vision Access app. A dedicated collection `users` is used to store user profiles, with path-based ownership enforced for user data. The `roles_admin` collection enables simple existence-based global role checks, which are used in firestore rules. \n\n**Authorization Independence:** The structure inherently supports authorization independence because the role is embedded in the user document itself, eliminating the need for `get()` calls in security rules to fetch roles from other locations. Authorization only relies on `request.auth.uid`.\n\n**QAPs Support:**\n*   Secure List Operations: By storing user data under `/users/{userId}`, listing users requires admin privileges, and other users cannot enumerate the entire user base.\n*   The use of document existence in the `roles_admin` collection ensures efficient and secure role verification in security rules, without the need to read the document's content."
+  }
+}

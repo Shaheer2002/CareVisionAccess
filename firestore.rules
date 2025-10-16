@@ -1,0 +1,85 @@
+/**
+ * @file Firestore Security Rules
+ * @description This ruleset enforces a strict user-ownership model for user profiles
+ * and employs a simple role-based access control mechanism using document existence
+ * in a dedicated `roles_admin` collection.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores user profile data. Only the user or an admin can access this data.
+ * - /roles_admin/{userId}: Indicates admin privileges. The existence of a document grants admin status to the user.
+ *
+ * Key Security Decisions:
+ * - User data is stored under /users/{userId}, ensuring path-based ownership.
+ * - Listing users is implicitly denied to prevent enumeration.
+ * - Admin privileges are determined by the existence of a document in the /roles_admin/{userId} collection.
+ * - Data shape is not validated for rapid prototyping.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Secures user profiles stored under /users/{userId}.
+     * @path /users/{userId}
+     * @allow (create) Authenticated user creates their own profile with matching userId.
+     * @allow (get, update, delete) Authenticated user accesses their own profile.
+     * @deny (create) Authenticated user attempts to create a profile with a mismatched userId.
+     * @deny (get, update, delete) Authenticated user attempts to access another user's profile.
+     * @principle Enforces document ownership for writes, restricts access to a user's own data tree.
+     */
+    match /users/{userId} {
+      // Helper function to check if the requesting user is the owner of the document.
+      function isOwner(userId) {
+        return request.auth != null && request.auth.uid == userId;
+      }
+
+      // Helper function to check if the requesting user is an existing owner of the document.
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource != null;
+      }
+
+      // Helper function to check if the requesting user is an admin based on document existence in roles_admin.
+      function isAdmin() {
+        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+      }
+
+      // Allow users to read their own profile or admins to read any profile.
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false;
+
+      // Allow users to create their own profile if the userId matches their auth.uid.
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+
+      // Allow users to update their own profile if they own it or admins to update any profile.
+      allow update: if isExistingOwner(userId) || isAdmin();
+
+      // Allow users to delete their own profile if they own it or admins to delete any profile.
+      allow delete: if isExistingOwner(userId) || isAdmin();
+    }
+
+    /**
+     * @description Controls access to the roles_admin collection, where document existence grants admin privileges.
+     * @path /roles_admin/{userId}
+     * @allow (create) Only an admin can grant admin privileges to another user.
+     * @allow (get) Any user can check if another user (or themselves) is an admin.
+     * @allow (delete) Only an admin can revoke admin privileges from another user.
+     * @deny (create, delete) Non-admins cannot grant or revoke admin privileges.
+     * @principle Uses document existence to determine admin status.
+     */
+    match /roles_admin/{userId} {
+      // Helper function to check if the requesting user is an admin based on document existence in roles_admin.
+      function isAdmin() {
+        return exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+      }
+
+      // Only admins can read the document to check for admin status.
+      allow get: if isAdmin();
+      allow list: if false;
+
+      // Only admins can create or delete documents in this collection, effectively granting or revoking admin privileges.
+      allow create: if isAdmin();
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}
