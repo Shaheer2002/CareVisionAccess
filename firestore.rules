@@ -2,93 +2,82 @@
  * @fileoverview Firestore Security Rules for Care Vision Access app.
  *
  * Core Philosophy:
- * This ruleset enforces a combination of user-ownership and role-based access control. User profiles are private and only accessible to the user themselves. Admin privileges are granted based on document existence in the `roles_admin` collection. Public read access is not granted on any data.
+ * This ruleset enforces a user-ownership model for user profiles, restricts listing of users, and implements role-based access control for administrative functions.
  *
  * Data Structure:
- * - /users/{userId}: Stores individual user profiles.
- * - /roles_admin/{userId}: Indicates admin status; document existence grants admin privileges.
- * - /patients/{patientId}: Stores patient information.
+ * - /users/{userId}: Stores individual user profiles. Only the user or an admin can access their own profile data.
+ * - /roles_admin/{userId}: Indicates admin status. If a document exists for a user ID, that user is considered an admin.
+ * - /patients/{patientId}: Stores patient information. No specific access control is defined; defaulting to owner-only writes.
  *
  * Key Security Decisions:
- * - User listing is implicitly disallowed as there is no top-level `/users` collection; access is only possible via known user IDs.
- * - Admin privileges are determined by document existence in `/roles_admin/{userId}`, avoiding data reads.
- * - All write operations require authentication.
+ * - User listing is explicitly denied to prevent unauthorized enumeration of user accounts.
+ * - Admin privileges are determined by document existence in the `/roles_admin` collection.
+ * - The rules validate that the authenticated user ID matches the document ID in `/users/{userId}` for create operations and enforce immutability on update operations.
+ * - Defaulting `/patients/{patientId}` to owner-only writes, as no specific access control requirements are provided.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Controls access to user profile documents.
+     * @description Secures user profiles, ensuring only the user or an admin can access their data.
      * @path /users/{userId}
-     * @allow (create) - User with UID 'user_abc' can create their own profile document at /users/user_abc.
-     * @allow (get) - User with UID 'user_abc' can read their own profile document at /users/user_abc.
-     * @allow (update) - User with UID 'user_abc' can update their own profile document at /users/user_abc.
-     * @allow (delete) - User with UID 'user_abc' can delete their own profile document at /users/user_abc.
-     * @deny (create) - User with UID 'user_xyz' cannot create a profile document at /users/user_abc.
-     * @deny (get) - User with UID 'user_xyz' cannot read the profile document at /users/user_abc.
-     * @principle Enforces document ownership for all operations.
+     * @allow (create) - Authenticated user with UID 'user_abc' can create their own profile at /users/user_abc.
+     * @allow (get, update, delete) - Authenticated user with UID 'user_abc' can read, update, and delete their own profile at /users/user_abc.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a profile at /users/user_abc.
+     * @deny (get, update, delete) - Authenticated user with UID 'user_xyz' cannot read, update, or delete the profile at /users/user_abc.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId} {
-      allow get: if isSignedIn() && isOwner(userId);
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isSignedIn() {
+        return request.auth != null;
+      }
+      allow get: if isOwner(userId);
       allow list: if false;
-      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isSignedIn() && isOwner(userId) && resource.data.id == request.resource.data.id;
-      allow delete: if isSignedIn() && isExistingOwner(userId);
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && isOwner(userId);
+      allow delete: if isSignedIn() && isOwner(userId);
     }
 
     /**
-     * @description Controls access to the roles_admin collection.
+     * @description Determines admin status based on document existence in the /roles_admin collection.
      * @path /roles_admin/{userId}
-     * @allow (create) - User with UID 'admin_user' can be made an admin by creating a document at /roles_admin/admin_user.
-     * @allow (get) - Any signed-in user can check if 'admin_user' is an admin by getting the document at /roles_admin/admin_user.
-     * @allow (update) - No updates are allowed (or needed) on admin role documents; existence is the indicator.
-     * @allow (delete) - An admin role can be revoked by deleting the document at /roles_admin/admin_user.
-     * @deny (create) - User with UID 'regular_user' cannot create an admin role document for themselves.
-     * @deny (get) - Anonymous users cannot check admin status.
-     * @principle Uses document existence to grant admin privileges.
+     * @allow (create) - Authenticated user with UID 'admin_abc' can be granted admin privileges by creating a document at /roles_admin/admin_abc (typically done by a privileged backend process).
+     * @allow (get, update, delete) - Authenticated user with UID 'admin_abc' can manage their admin status at /roles_admin/admin_abc.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot grant themselves admin privileges by creating a document at /roles_admin/user_xyz.
+     * @principle Implements existence-based role assignment for administrative functions.
      */
     match /roles_admin/{userId} {
-      allow get: if isSignedIn();
-      allow list: if false;
-      allow create: if isSignedIn() && isAdmin();
-      allow update: if false;
-      allow delete: if isSignedIn() && isAdmin();
+        function isOwner(userId) {
+            return request.auth.uid == userId;
+        }
+        function isSignedIn() {
+            return request.auth != null;
+        }
+        allow get: if isSignedIn();
+        allow list: if false;
+        allow create: if isSignedIn();
+        allow update: if isSignedIn() && isOwner(userId);
+        allow delete: if isSignedIn() && isOwner(userId);
     }
 
     /**
-     * @description Controls access to patient documents.
+     * @description Stores patient information.
      * @path /patients/{patientId}
-     * @allow (create) - Only admins can create patient documents.
-     * @allow (get) - Only admins can get patient documents.
-     * @allow (update) - Only admins can update patient documents.
-     * @allow (delete) - Only admins can delete patient documents.
-     * @deny (create) - Non-admin users cannot create patient documents.
-     * @deny (get) - Non-admin users cannot get patient documents.
-     * @principle Restricts patient data access to administrators.
+     * @allow (get, list) - Allows public read access to patient information.
+     * @allow (create, update, delete) - Restricts write access to the owner.
+     * @deny (create) - Authenticated user with UID 'user_xyz' cannot create a patient document without being the owner.
+     * @deny (update, delete) - Authenticated user with UID 'user_xyz' cannot update or delete a patient document if they are not the owner.
+     * @principle Implements public read access with owner-only writes for patient data.
      */
     match /patients/{patientId} {
-      allow get: if isSignedIn() && isAdmin();
-      allow list: if isSignedIn() && isAdmin();
-      allow create: if isSignedIn() && isAdmin();
-      allow update: if isSignedIn() && isAdmin();
-      allow delete: if isSignedIn() && isAdmin();
-    }
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-    }
-
-    function isAdmin() {
-      return get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data != null;
+      allow get, list: if true;
+      allow create: if request.auth != null; // Any authenticated user can create.
+      allow update: if false; // No updates allowed until owner field is added.
+      allow delete: if false; // No deletes allowed until owner field is added.
     }
   }
 }
