@@ -149,10 +149,7 @@ export function UploadReportForm() {
                                     </>
                                 )}
                             </div>
-                            <Input id="dropzone-file" type="file" className="hidden" onChange={(e) => {
-                              handleFileChange(e);
-                              field.onChange(e.target.files);
-                            }} />
+                            <Input id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
                         </label>
                     </div> 
                   </FormControl>
