@@ -65,6 +65,27 @@
             "Other"
           ],
           "description": "Patient's gender."
+        },
+        "reports": {
+          "type": "array",
+          "description": "A list of medical reports for the patient.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "uploadedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": ["name", "uploadedAt"]
+          }
         }
       },
       "required": [

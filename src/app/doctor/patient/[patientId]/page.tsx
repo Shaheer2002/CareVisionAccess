@@ -6,8 +6,14 @@ import { doc } from 'firebase/firestore';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft } from 'lucide-react';
+import { Loader2, ArrowLeft, FileText, Download } from 'lucide-react';
 import Link from 'next/link';
+
+interface Report {
+    name: string;
+    uploadedAt: string;
+    url?: string;
+}
 
 interface Patient {
   id: string;
@@ -16,6 +22,7 @@ interface Patient {
   gender: string;
   contact: string;
   address: string;
+  reports?: Report[];
 }
 
 export default function PatientDetailPage() {
@@ -99,11 +106,32 @@ export default function PatientDetailPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center justify-center h-40 border-2 border-dashed rounded-lg">
-                <p className="text-muted-foreground">
-                  No reports uploaded for this patient yet.
-                </p>
-              </div>
+              {patient.reports && patient.reports.length > 0 ? (
+                <ul className="space-y-3">
+                  {patient.reports.map((report, index) => (
+                    <li key={index} className="flex items-center justify-between p-3 rounded-lg border bg-card/50">
+                      <div className='flex items-center gap-3'>
+                        <FileText className="w-5 h-5 text-primary" />
+                        <div>
+                          <p className="font-medium">{report.name}</p>
+                          <p className="text-xs text-muted-foreground">
+                            Uploaded on: {new Date(report.uploadedAt).toLocaleDateString()}
+                          </p>
+                        </div>
+                      </div>
+                      <Button variant="ghost" size="icon" disabled>
+                        <Download className="w-5 h-5"/>
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <div className="flex items-center justify-center h-40 border-2 border-dashed rounded-lg">
+                  <p className="text-muted-foreground">
+                    No reports uploaded for this patient yet.
+                  </p>
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

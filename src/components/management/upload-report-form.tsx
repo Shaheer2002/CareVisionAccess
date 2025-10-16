@@ -18,6 +18,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { UploadCloud } from "lucide-react";
 import { useState } from "react";
+import { useFirestore } from "@/firebase";
+import { collection, query, where, getDocs, updateDoc, arrayUnion } from "firebase/firestore";
 
 const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
@@ -29,6 +31,8 @@ type UploadReportFormValues = z.infer<typeof uploadReportSchema>;
 export function UploadReportForm() {
   const { toast } = useToast();
   const [fileName, setFileName] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const firestore = useFirestore();
 
   const form = useForm<UploadReportFormValues>({
     resolver: zodResolver(uploadReportSchema),
@@ -38,14 +42,59 @@ export function UploadReportForm() {
     },
   });
 
-  const onSubmit = (data: UploadReportFormValues) => {
-    console.log(data);
-    toast({
-      title: "Report Uploaded",
-      description: `Report for patient with contact ${data.contactNumber} has been successfully uploaded.`,
-    });
-    form.reset();
-    setFileName(null);
+  const onSubmit = async (data: UploadReportFormValues) => {
+    if (!firestore) {
+      toast({ variant: "destructive", title: "Error", description: "Firestore not available." });
+      return;
+    }
+
+    setIsLoading(true);
+    
+    try {
+      const patientsRef = collection(firestore, "patients");
+      const q = query(patientsRef, where("contact", "==", data.contactNumber));
+      const querySnapshot = await getDocs(q);
+
+      if (querySnapshot.empty) {
+        toast({
+          variant: "destructive",
+          title: "Patient Not Found",
+          description: "No patient found with this contact number.",
+        });
+        setIsLoading(false);
+        return;
+      }
+      
+      // Assuming contact number is unique, so we take the first result.
+      const patientDoc = querySnapshot.docs[0];
+      const reportFileName = data.reportFile[0].name;
+
+      // Here you would typically upload the file to Firebase Storage and get a URL.
+      // For now, we will just store the file name as a proof of concept.
+      await updateDoc(patientDoc.ref, {
+        reports: arrayUnion({
+            name: reportFileName,
+            uploadedAt: new Date().toISOString(),
+            // url: fileURL, // In a real scenario, you'd store the download URL here.
+        })
+      });
+
+      toast({
+        title: "Report Uploaded",
+        description: `Report for patient ${patientDoc.data().name} has been successfully uploaded.`,
+      });
+      form.reset();
+      setFileName(null);
+    } catch (error) {
+      console.error("Error uploading report:", error);
+      toast({
+        variant: "destructive",
+        title: "Upload Failed",
+        description: "An error occurred while uploading the report.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,8 +158,8 @@ export function UploadReportForm() {
               )}
             />
             <div className="flex justify-start">
-              <Button type="submit" className="bg-accent hover:bg-accent/90">
-                Upload Reports
+              <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading}>
+                {isLoading ? "Uploading..." : "Upload Reports"}
               </Button>
             </div>
           </form>
