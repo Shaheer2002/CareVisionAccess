@@ -38,6 +38,8 @@ const formatDate = (timestamp: Timestamp | string) => {
     return 'Invalid Date';
 };
 
+const isPdfDataUri = (content: string) => content.startsWith('data:application/pdf;base64,');
+
 export default function PatientDetailPage() {
   const { patientId } = useParams();
   const firestore = useFirestore();
@@ -131,19 +133,18 @@ export default function PatientDetailPage() {
                              <p className="text-xs text-muted-foreground mb-2">
                                Saved on: {formatDate(report.uploadedAt)}
                              </p>
-                             {report.content && (
-                                <p className="text-sm whitespace-pre-wrap">{report.content}</p>
-                             )}
-                             {report.url && (
+                             {report.content && isPdfDataUri(report.content) && (
                                 <div className="mt-2">
                                     <Button variant="outline" size="sm" asChild>
-                                        <a href={report.url} target="_blank" rel="noopener noreferrer">
+                                        <a href={report.content} download={report.name + '.pdf'}>
                                             <Download className="mr-2 h-4 w-4" />
-                                            Download Report
+                                            Download PDF Report
                                         </a>
                                     </Button>
-                                    <p className="text-xs text-muted-foreground mt-2 break-all">URL: <a href={report.url} target="_blank" rel="noopener noreferrer" className="underline">{report.url}</a></p>
                                 </div>
+                             )}
+                             {report.content && !isPdfDataUri(report.content) && (
+                                <p className="text-sm whitespace-pre-wrap">{report.content}</p>
                              )}
                            </div>
                          </div>

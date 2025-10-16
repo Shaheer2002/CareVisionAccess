@@ -14,18 +14,28 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useFirestore, useUser } from "@/firebase";
 import { collection, query, where, getDocs, arrayUnion, DocumentReference, Timestamp } from "firebase/firestore";
 import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
+import { Loader2 } from "lucide-react";
+
+const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
+const ACCEPTED_FILE_TYPES = ["application/pdf"];
 
 const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
   reportName: z.string().min(1, "Report name is required."),
-  reportContent: z.string().min(1, "Report content is required."),
+  reportFile: z
+    .any()
+    .refine((files) => files?.length == 1, "PDF file is required.")
+    .refine((files) => files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 1MB.`)
+    .refine(
+      (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
+      "Only .pdf files are accepted."
+    ),
 });
 
 type UploadReportFormValues = z.infer<typeof uploadReportSchema>;
@@ -41,9 +51,17 @@ export function UploadReportForm() {
     defaultValues: {
       contactNumber: "",
       reportName: "",
-      reportContent: "",
     },
   });
+
+  const fileToDataUri = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as string);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
 
   const onSubmit = async (data: UploadReportFormValues) => {
     if (!firestore) {
@@ -79,10 +97,13 @@ export function UploadReportForm() {
       
       const patientDoc = querySnapshot.docs[0];
       
+      const file = data.reportFile[0];
+      const dataUri = await fileToDataUri(file);
+
       const reportData = {
         name: data.reportName,
-        content: data.reportContent,
-        uploadedAt: Timestamp.now(), // Use Firestore Timestamp
+        content: dataUri, // Store the Base64 data URI
+        uploadedAt: Timestamp.now(),
         url: null,
       };
 
@@ -101,7 +122,7 @@ export function UploadReportForm() {
       toast({
         variant: "destructive",
         title: "Operation Failed",
-        description: "An error occurred while saving the report.",
+        description: "An error occurred while saving the report. The file may be too large.",
       });
     } finally {
       setIsLoading(false);
@@ -144,15 +165,15 @@ export function UploadReportForm() {
             />
             <FormField
               control={form.control}
-              name="reportContent"
+              name="reportFile"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Report Content</FormLabel>
+                  <FormLabel>Report PDF</FormLabel>
                   <FormControl>
-                    <Textarea
-                      placeholder="Paste the report text here..."
-                      className="min-h-[150px]"
-                      {...field}
+                    <Input 
+                      type="file" 
+                      accept="application/pdf"
+                      onChange={(e) => field.onChange(e.target.files)}
                     />
                   </FormControl>
                   <FormMessage />
@@ -161,7 +182,14 @@ export function UploadReportForm() {
             />
             <div className="flex justify-start">
               <Button type="submit" className="bg-accent hover:bg-accent/90" disabled={isLoading}>
-                {isLoading ? "Saving..." : "Save Report"}
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  "Save Report"
+                )}
               </Button>
             </div>
           </form>

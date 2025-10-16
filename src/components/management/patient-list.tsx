@@ -14,15 +14,15 @@ import {
 } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Loader2, Users, FileText } from 'lucide-react';
+import { Loader2, Users, FileText, Download } from 'lucide-react';
 import { Badge } from '../ui/badge';
 import { Card, CardContent } from '../ui/card';
 
 interface Report {
     name: string;
     uploadedAt: Timestamp | string; // Allow both for transition
-    content: string;
-    url: string | null;
+    content?: string;
+    url?: string | null;
 }
 
 interface Patient {
@@ -45,6 +45,8 @@ const formatDate = (timestamp: Timestamp | string) => {
     }
     return 'Invalid Date';
 };
+
+const isPdfDataUri = (content: string) => content.startsWith('data:application/pdf;base64,');
 
 export function PatientList() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -164,7 +166,17 @@ export function PatientList() {
                                           <p className="text-xs text-muted-foreground mb-2">
                                             Saved on: {formatDate(report.uploadedAt)}
                                           </p>
-                                          <p className="text-sm whitespace-pre-wrap">{report.content}</p>
+                                            {report.content && isPdfDataUri(report.content) && (
+                                                <Button variant="outline" size="sm" asChild>
+                                                    <a href={report.content} download={report.name + '.pdf'}>
+                                                        <Download className="mr-2 h-4 w-4" />
+                                                        Download PDF
+                                                    </a>
+                                                </Button>
+                                            )}
+                                            {report.content && !isPdfDataUri(report.content) && (
+                                                <p className="text-sm whitespace-pre-wrap">{report.content}</p>
+                                            )}
                                         </div>
                                       </div>
                                    </CardContent>
