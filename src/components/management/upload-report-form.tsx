@@ -146,7 +146,7 @@ export function UploadReportForm() {
             <FormField
               control={form.control}
               name="reportFile"
-              render={({ field }) => (
+              render={() => (
                 <FormItem>
                   <FormLabel>Report File</FormLabel>
                   <FormControl>
