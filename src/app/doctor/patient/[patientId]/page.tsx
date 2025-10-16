@@ -12,7 +12,7 @@ import Link from 'next/link';
 interface Report {
     name: string;
     uploadedAt: string;
-    url?: string;
+    url: string;
 }
 
 interface Patient {
@@ -119,8 +119,10 @@ export default function PatientDetailPage() {
                           </p>
                         </div>
                       </div>
-                      <Button variant="ghost" size="icon" disabled>
-                        <Download className="w-5 h-5"/>
+                      <Button asChild variant="ghost" size="icon" disabled={!report.url}>
+                        <a href={report.url} target="_blank" rel="noopener noreferrer">
+                          <Download className="w-5 h-5"/>
+                        </a>
                       </Button>
                     </li>
                   ))}

@@ -18,8 +18,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { UploadCloud } from "lucide-react";
 import { useState } from "react";
-import { useFirestore } from "@/firebase";
+import { useFirestore, useStorage } from "@/firebase";
 import { collection, query, where, getDocs, arrayUnion, DocumentReference } from "firebase/firestore";
+import { ref as storageRef, uploadBytes, getDownloadURL } from "firebase/storage";
 import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const uploadReportSchema = z.object({
@@ -34,6 +35,7 @@ export function UploadReportForm() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const firestore = useFirestore();
+  const storage = useStorage();
 
   const form = useForm<UploadReportFormValues>({
     resolver: zodResolver(uploadReportSchema),
@@ -44,8 +46,8 @@ export function UploadReportForm() {
   });
 
   const onSubmit = async (data: UploadReportFormValues) => {
-    if (!firestore) {
-      toast({ variant: "destructive", title: "Error", description: "Firestore not available." });
+    if (!firestore || !storage) {
+      toast({ variant: "destructive", title: "Error", description: "Firebase services not available." });
       return;
     }
 
@@ -67,11 +69,22 @@ export function UploadReportForm() {
       }
       
       const patientDoc = querySnapshot.docs[0];
-      const reportFileName = data.reportFile[0].name;
+      const reportFile = data.reportFile[0];
+      const reportFileName = reportFile.name;
+      
+      // Create a storage reference
+      const reportStorageRef = storageRef(storage, `reports/${patientDoc.id}/${Date.now()}_${reportFileName}`);
+
+      // Upload file
+      await uploadBytes(reportStorageRef, reportFile);
+
+      // Get download URL
+      const downloadURL = await getDownloadURL(reportStorageRef);
 
       const reportData = {
         name: reportFileName,
         uploadedAt: new Date().toISOString(),
+        url: downloadURL,
       };
 
       // Use the non-blocking update function with error handling
@@ -87,12 +100,11 @@ export function UploadReportForm() {
       form.reset();
       setFileName(null);
     } catch (error) {
-      // This will now mostly catch errors from getDocs, not the update.
-      console.error("Error finding patient:", error);
+      console.error("Error uploading report:", error);
       toast({
         variant: "destructive",
         title: "Operation Failed",
-        description: "An error occurred while trying to find the patient.",
+        description: "An error occurred while uploading the report.",
       });
     } finally {
       setIsLoading(false);
@@ -134,7 +146,7 @@ export function UploadReportForm() {
             <FormField
               control={form.control}
               name="reportFile"
-              render={({ field: { onChange, ...fieldProps } }) => (
+              render={({ field }) => (
                 <FormItem>
                   <FormLabel>Report File</FormLabel>
                   <FormControl>
@@ -151,7 +163,7 @@ export function UploadReportForm() {
                                     </>
                                 )}
                             </div>
-                            <Input id="dropzone-file" type="file" className="hidden" {...fieldProps} onChange={handleFileChange} />
+                            <Input id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
                         </label>
                     </div> 
                   </FormControl>
