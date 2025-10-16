@@ -1,8 +1,6 @@
 
 import { AddPatientForm } from "@/components/management/add-patient-form";
 import { UploadReportForm } from "@/components/management/upload-report-form";
-import { PatientList } from "@/components/management/patient-list";
-import { Separator } from "@/components/ui/separator";
 
 export default function ManagementDashboardPage() {
   return (
@@ -14,8 +12,6 @@ export default function ManagementDashboardPage() {
         <AddPatientForm />
         <UploadReportForm />
       </div>
-      <Separator className="my-8" />
-      <PatientList />
     </div>
   );
 }

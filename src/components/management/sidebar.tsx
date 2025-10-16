@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LayoutGrid, Eye } from "lucide-react";
+import { LayoutGrid, Eye, Users } from "lucide-react";
 import { Button } from "../ui/button";
 
 export function ManagementSidebar() {
@@ -15,16 +15,28 @@ export function ManagementSidebar() {
       </div>
       <h2 className="text-lg font-semibold mb-4 text-muted-foreground">Management Panel</h2>
       <nav>
-        <ul>
+        <ul className="space-y-2">
           <li>
             <Button
               asChild
               variant="ghost"
-              className="w-full justify-start gap-2 bg-primary/10 text-primary"
+              className="w-full justify-start gap-2"
             >
               <Link href="/management">
                 <LayoutGrid className="w-5 h-5" />
                 Dashboard
+              </Link>
+            </Button>
+          </li>
+          <li>
+            <Button
+              asChild
+              variant="ghost"
+              className="w-full justify-start gap-2"
+            >
+              <Link href="/management/patient-records">
+                <Users className="w-5 h-5" />
+                Patient Records
               </Link>
             </Button>
           </li>
