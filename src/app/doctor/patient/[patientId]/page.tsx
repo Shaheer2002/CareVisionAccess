@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -6,14 +7,14 @@ import { doc } from 'firebase/firestore';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Loader2, ArrowLeft, FileText } from 'lucide-react';
+import { Loader2, ArrowLeft, FileText, Download } from 'lucide-react';
 import Link from 'next/link';
 
 interface Report {
     name: string;
     uploadedAt: string;
-    content: string;
-    url: string | null;
+    content?: string; // Now optional
+    url?: string | null; // Now optional
 }
 
 interface Patient {
@@ -103,7 +104,7 @@ export default function PatientDetailPage() {
             <CardHeader>
               <CardTitle>Saved Reports</CardTitle>
               <CardDescription>
-                Medical reports saved by the management team.
+                Medical reports saved for the patient.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -114,12 +115,25 @@ export default function PatientDetailPage() {
                       <CardContent className="p-4">
                          <div className='flex items-start gap-3'>
                            <FileText className="w-5 h-5 text-primary mt-1" />
-                           <div>
+                           <div className="flex-1">
                              <p className="font-semibold">{report.name}</p>
                              <p className="text-xs text-muted-foreground mb-2">
                                Saved on: {new Date(report.uploadedAt).toLocaleDateString()}
                              </p>
-                             <p className="text-sm whitespace-pre-wrap">{report.content}</p>
+                             {report.content && (
+                                <p className="text-sm whitespace-pre-wrap">{report.content}</p>
+                             )}
+                             {report.url && (
+                                <div className="mt-2">
+                                    <Button variant="outline" size="sm" asChild>
+                                        <a href={report.url} target="_blank" rel="noopener noreferrer">
+                                            <Download className="mr-2 h-4 w-4" />
+                                            Download Report
+                                        </a>
+                                    </Button>
+                                    <p className="text-xs text-muted-foreground mt-2 break-all">URL: <a href={report.url} target="_blank" rel="noopener noreferrer" className="underline">{report.url}</a></p>
+                                </div>
+                             )}
                            </div>
                          </div>
                       </CardContent>
