@@ -19,7 +19,8 @@ import { useToast } from "@/hooks/use-toast";
 import { UploadCloud } from "lucide-react";
 import { useState } from "react";
 import { useFirestore } from "@/firebase";
-import { collection, query, where, getDocs, updateDoc, arrayUnion } from "firebase/firestore";
+import { collection, query, where, getDocs, arrayUnion, DocumentReference } from "firebase/firestore";
+import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
@@ -65,32 +66,33 @@ export function UploadReportForm() {
         return;
       }
       
-      // Assuming contact number is unique, so we take the first result.
       const patientDoc = querySnapshot.docs[0];
       const reportFileName = data.reportFile[0].name;
 
-      // Here you would typically upload the file to Firebase Storage and get a URL.
-      // For now, we will just store the file name as a proof of concept.
-      await updateDoc(patientDoc.ref, {
-        reports: arrayUnion({
-            name: reportFileName,
-            uploadedAt: new Date().toISOString(),
-            // url: fileURL, // In a real scenario, you'd store the download URL here.
-        })
+      const reportData = {
+        name: reportFileName,
+        uploadedAt: new Date().toISOString(),
+      };
+
+      // Use the non-blocking update function with error handling
+      updateDocumentNonBlocking(patientDoc.ref as DocumentReference, {
+        reports: arrayUnion(reportData)
+      });
+      
+      toast({
+        title: "Report Upload Initiated",
+        description: `Report for patient ${patientDoc.data().name} is being uploaded.`,
       });
 
-      toast({
-        title: "Report Uploaded",
-        description: `Report for patient ${patientDoc.data().name} has been successfully uploaded.`,
-      });
       form.reset();
       setFileName(null);
     } catch (error) {
-      console.error("Error uploading report:", error);
+      // This will now mostly catch errors from getDocs, not the update.
+      console.error("Error finding patient:", error);
       toast({
         variant: "destructive",
-        title: "Upload Failed",
-        description: "An error occurred while uploading the report.",
+        title: "Operation Failed",
+        description: "An error occurred while trying to find the patient.",
       });
     } finally {
       setIsLoading(false);
@@ -132,7 +134,7 @@ export function UploadReportForm() {
             <FormField
               control={form.control}
               name="reportFile"
-              render={({ field }) => (
+              render={({ field: { onChange, ...fieldProps } }) => (
                 <FormItem>
                   <FormLabel>Report File</FormLabel>
                   <FormControl>
@@ -149,7 +151,7 @@ export function UploadReportForm() {
                                     </>
                                 )}
                             </div>
-                            <Input id="dropzone-file" type="file" className="hidden" onChange={handleFileChange} />
+                            <Input id="dropzone-file" type="file" className="hidden" {...fieldProps} onChange={handleFileChange} />
                         </label>
                     </div> 
                   </FormControl>
