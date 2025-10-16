@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { onAuthStateChanged, signOut } from "firebase/auth";
-import { auth } from "@/lib/firebase";
+import { signOut } from "firebase/auth";
+import { useAuth, useUser } from "@/firebase";
 import type { UserAccessOutput } from "@/ai/flows/access-tool-role-based-access";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,30 +15,30 @@ import { Separator } from "@/components/ui/separator";
 export default function DashboardPage() {
   const router = useRouter();
   const [accessInfo, setAccessInfo] = useState<UserAccessOutput | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
-      if (user) {
-        try {
-          const storedAccessInfo = sessionStorage.getItem("userAccessInfo");
-          if (storedAccessInfo) {
-            setAccessInfo(JSON.parse(storedAccessInfo));
-          } else {
-            router.replace("/");
-          }
-        } catch (error) {
-          console.error("Failed to parse user access info", error);
+    if (!isUserLoading && !user) {
+      router.replace("/");
+    } else if (user) {
+      try {
+        const storedAccessInfo = sessionStorage.getItem("userAccessInfo");
+        if (storedAccessInfo) {
+          setAccessInfo(JSON.parse(storedAccessInfo));
+        } else {
+          // This might happen if the user navigates directly to the dashboard
+          // without going through the login flow.
+          // You might want to call `determineUserAccess` here again
+          // or redirect to login.
           router.replace("/");
         }
-      } else {
+      } catch (error) {
+        console.error("Failed to parse user access info", error);
         router.replace("/");
       }
-      setIsLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, [router]);
+    }
+  }, [user, isUserLoading, router]);
 
   const handleSignOut = async () => {
     try {
@@ -50,16 +50,12 @@ export default function DashboardPage() {
     }
   };
 
-  if (isLoading) {
+  if (isUserLoading || !accessInfo) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background">
         <Loader2 className="h-12 w-12 animate-spin text-primary" />
       </div>
     );
-  }
-
-  if (!accessInfo) {
-    return null; // or a fallback UI, but router.replace should handle it
   }
 
   return (
