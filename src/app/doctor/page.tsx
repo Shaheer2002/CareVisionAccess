@@ -2,7 +2,8 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, Query } from 'firebase/firestore';
+import { collection, query, Query } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,6 +31,7 @@ export default function DoctorDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredPatients, setFilteredPatients] = useState<Patient[]>([]);
   const firestore = useFirestore();
+  const router = useRouter();
 
   const patientsCollection = useMemoFirebase(
     () => (firestore ? collection(firestore, 'patients') : null),
@@ -52,9 +54,9 @@ export default function DoctorDashboardPage() {
 
   const handleSearch = () => {
     if (!allPatients) {
-        setFilteredPatients([]);
-        return;
-    };
+      setFilteredPatients([]);
+      return;
+    }
     const lowercasedQuery = searchQuery.toLowerCase();
     const results = allPatients.filter(
       (patient) =>
@@ -63,9 +65,12 @@ export default function DoctorDashboardPage() {
     );
     setFilteredPatients(results);
   };
-  
-  const displayPatients = searchQuery.trim() === '' ? allPatients : filteredPatients;
 
+  const handlePatientClick = (patientId: string) => {
+    router.push(`/doctor/patient/${patientId}`);
+  };
+
+  const displayPatients = searchQuery.trim() === '' ? allPatients : filteredPatients;
 
   return (
     <div className="min-h-screen bg-background text-foreground p-8">
@@ -118,7 +123,11 @@ export default function DoctorDashboardPage() {
                   <TableBody>
                     {(displayPatients ?? []).length > 0 ? (
                       (displayPatients ?? []).map((patient) => (
-                        <TableRow key={patient.id}>
+                        <TableRow
+                          key={patient.id}
+                          onClick={() => handlePatientClick(patient.id)}
+                          className="cursor-pointer"
+                        >
                           <TableCell className="font-medium">{patient.name}</TableCell>
                           <TableCell>{patient.age}</TableCell>
                           <TableCell>{patient.gender}</TableCell>
