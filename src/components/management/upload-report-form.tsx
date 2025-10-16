@@ -101,10 +101,10 @@ export function UploadReportForm() {
     const files = event.target.files;
     if (files && files.length > 0) {
       setFileName(files[0].name);
-      form.setValue("reportFile", files);
+      form.setValue("reportFile", files, { shouldValidate: true });
     } else {
       setFileName(null);
-      form.setValue("reportFile", undefined);
+      form.setValue("reportFile", undefined, { shouldValidate: true });
     }
   };
 
@@ -132,7 +132,7 @@ export function UploadReportForm() {
             <FormField
               control={form.control}
               name="reportFile"
-              render={({ field }) => (
+              render={() => (
                 <FormItem>
                   <FormLabel>Report File</FormLabel>
                   <FormControl>
