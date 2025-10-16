@@ -85,13 +85,21 @@ export function LoginForm() {
             description: creationError.message || "An unexpected error occurred during sign-up.",
           });
         }
-      } else {
-        // Handle other errors (e.g., wrong password, network issues)
+      } else if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
+        // Handle wrong password specifically
         console.error("Login Error:", error);
         toast({
           variant: "destructive",
           title: "Login Failed",
-          description: "Invalid credentials or another error occurred.",
+          description: "Invalid credentials. Please check your email and password.",
+        });
+      } else {
+        // Handle other errors (e.g., network issues, email-already-in-use during creation)
+        console.error("Login Error:", error);
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: error.message || "An unexpected error occurred.",
         });
       }
     } finally {
