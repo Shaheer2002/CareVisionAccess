@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -5,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
-import { signInWithEmailAndPassword } from "firebase/auth";
+import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from "firebase/auth";
 import { useAuth } from "@/firebase";
 import { determineUserAccess } from "@/app/actions";
 import { useToast } from "@/hooks/use-toast";
@@ -35,39 +36,62 @@ export function LoginForm() {
     defaultValues: { email: "", password: "" },
   });
 
+  const handleSuccessfulLogin = async (email: string) => {
+    // Get role and features from GenAI tool via Server Action
+    const accessInfo = await determineUserAccess(email);
+    
+    // Store access info in sessionStorage
+    sessionStorage.setItem("userAccessInfo", JSON.stringify(accessInfo));
+    
+    // Redirect based on role
+    if (accessInfo.role === 'Admin') {
+      router.push("/admin");
+    } else {
+      router.push("/dashboard");
+    }
+  };
+
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
     try {
-      // 1. Authenticate with Firebase
+      // 1. Attempt to sign in
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
-      const user = userCredential.user;
-
-      if (user && user.email) {
-        // 2. Get role and features from GenAI tool via Server Action
-        const accessInfo = await determineUserAccess(user.email);
-        
-        // 3. Store access info in sessionStorage
-        sessionStorage.setItem("userAccessInfo", JSON.stringify(accessInfo));
-        
-        // 4. Redirect based on role
-        if (accessInfo.role === 'Admin') {
-          router.push("/admin");
-        } else {
-          router.push("/dashboard");
-        }
+      if (userCredential.user && userCredential.user.email) {
+        await handleSuccessfulLogin(userCredential.user.email);
       } else {
         throw new Error("Authentication failed. Please try again.");
       }
-
     } catch (error: any) {
-      console.error("Login Error:", error);
-      toast({
-        variant: "destructive",
-        title: "Login Failed",
-        description: error.code === 'auth/invalid-credential' 
-          ? "Invalid email or password."
-          : error.message || "An unexpected error occurred.",
-      });
+      // 2. If sign-in fails because the user doesn't exist, create a new user
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found') {
+        try {
+          const newUserCredential = await createUserWithEmailAndPassword(auth, data.email, data.password);
+          if (newUserCredential.user && newUserCredential.user.email) {
+            toast({
+              title: "Account Created",
+              description: "Your account has been successfully created.",
+            });
+            await handleSuccessfulLogin(newUserCredential.user.email);
+          } else {
+            throw new Error("Account creation failed. Please try again.");
+          }
+        } catch (creationError: any) {
+          console.error("Account Creation Error:", creationError);
+          toast({
+            variant: "destructive",
+            title: "Registration Failed",
+            description: creationError.message || "An unexpected error occurred during sign-up.",
+          });
+        }
+      } else {
+        // Handle other errors (e.g., wrong password, network issues)
+        console.error("Login Error:", error);
+        toast({
+          variant: "destructive",
+          title: "Login Failed",
+          description: error.message || "An unexpected error occurred.",
+        });
+      }
     } finally {
       setIsLoading(false);
     }
