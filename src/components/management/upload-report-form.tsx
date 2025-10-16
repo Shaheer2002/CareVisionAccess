@@ -18,8 +18,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
 import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
-import { collection, query, where, getDocs, doc, Timestamp } from "firebase/firestore";
+import { collection, query, where, getDocs, doc, Timestamp, getDoc } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
 const ACCEPTED_FILE_TYPES = ["application/pdf"];
@@ -28,8 +30,8 @@ const uploadReportSchema = z.object({
   contactNumber: z.string().min(1, "Contact number is required."),
   reportName: z.string().min(1, "Report name is required."),
   reportFile: z
-    .any()
-    .refine((files) => files?.length == 1, "PDF file is required.")
+    .custom<FileList>()
+    .refine((files) => files?.length === 1, "PDF file is required.")
     .refine((files) => files?.[0]?.size <= MAX_FILE_SIZE, `Max file size is 1MB.`)
     .refine(
       (files) => ACCEPTED_FILE_TYPES.includes(files?.[0]?.type),
@@ -50,6 +52,7 @@ export function UploadReportForm() {
     defaultValues: {
       contactNumber: "",
       reportName: "",
+      reportFile: undefined,
     },
   });
 
@@ -60,7 +63,7 @@ export function UploadReportForm() {
       reader.onerror = reject;
       reader.readAsDataURL(file);
     });
-  }
+  };
 
   const onSubmit = async (data: UploadReportFormValues) => {
     if (!firestore) {
@@ -111,22 +114,30 @@ export function UploadReportForm() {
       
       const docRef = doc(firestore, "patients", patientDoc.id);
 
-      // Use the non-blocking update function which handles contextual errors
       setDocumentNonBlocking(docRef, { reports: updatedReports }, { merge: true });
       
       toast({
         title: "Report Saved",
-        description: `Report for patient ${patientDoc.data().name} has been saved.`,
+        description: `Report for patient ${patientData.name} has been saved.`,
       });
 
       form.reset();
-    } catch (error) {
-      // This catch is now for general errors like finding the patient, not Firestore writes.
-      console.error("Error preparing to save report:", error);
+    } catch (error: any) {
+      // This catch block is for client-side errors like file reading or finding the patient.
+      // Firestore permission errors are handled by the non-blocking update function.
+      console.error("Error saving report:", error);
+      
+      let description = "An unexpected error occurred. Please try again.";
+      if (error.message.includes('FileReader')) {
+        description = "Could not read the selected file.";
+      } else if (error instanceof z.ZodError) {
+        description = "The file may be too large or not a valid PDF.";
+      }
+      
       toast({
         variant: "destructive",
         title: "Operation Failed",
-        description: "An unexpected error occurred before saving. Please check the console.",
+        description: description,
       });
     } finally {
       setIsLoading(false);
@@ -167,17 +178,20 @@ export function UploadReportForm() {
                 </FormItem>
               )}
             />
-            <FormField
+             <FormField
               control={form.control}
               name="reportFile"
-              render={({ field }) => (
+              render={({ field: { onChange, ...fieldProps } }) => (
                 <FormItem>
                   <FormLabel>Report PDF</FormLabel>
                   <FormControl>
                     <Input 
                       type="file" 
                       accept="application/pdf"
-                      {...form.register("reportFile")}
+                      {...fieldProps}
+                      onChange={(e) => {
+                        onChange(e.target.files);
+                      }}
                     />
                   </FormControl>
                   <FormMessage />
