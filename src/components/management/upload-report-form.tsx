@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { useFirestore } from "@/firebase";
+import { useFirestore, useUser } from "@/firebase";
 import { collection, query, where, getDocs, arrayUnion, DocumentReference, Timestamp } from "firebase/firestore";
 import { updateDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
@@ -34,6 +34,7 @@ export function UploadReportForm() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const firestore = useFirestore();
+  const { user } = useUser();
 
   const form = useForm<UploadReportFormValues>({
     resolver: zodResolver(uploadReportSchema),
@@ -48,6 +49,15 @@ export function UploadReportForm() {
     if (!firestore) {
       toast({ variant: "destructive", title: "Error", description: "Firestore service not available." });
       return;
+    }
+    
+    if (!user) {
+        toast({
+          variant: "destructive",
+          title: "Authentication Error",
+          description: "You must be logged in to save a report.",
+        });
+        return;
     }
 
     setIsLoading(true);
