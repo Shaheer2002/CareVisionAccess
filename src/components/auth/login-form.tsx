@@ -94,7 +94,6 @@ export function LoginForm() {
             throw new Error("Account creation failed. Please try again.");
           }
         } catch (creationError: any) {
-          console.error("Account Creation Error:", creationError);
           toast({
             variant: "destructive",
             title: "Registration Failed",
@@ -103,15 +102,13 @@ export function LoginForm() {
         }
       } else if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password') {
         // Handle wrong password specifically
-        console.error("Login Error:", error);
         toast({
           variant: "destructive",
           title: "Login Failed",
-          description: "Invalid credentials. Please check your email and password.",
+          description: "Invalid email or password. Please check your credentials and try again.",
         });
       } else {
         // Handle other errors (e.g., network issues, email-already-in-use during creation)
-        console.error("Login Error:", error);
         toast({
           variant: "destructive",
           title: "Login Failed",
