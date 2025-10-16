@@ -17,8 +17,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
-import { useFirestore, useUser } from "@/firebase";
-import { collection, query, where, getDocs, updateDoc, arrayUnion, DocumentReference, Timestamp, doc, setDoc } from "firebase/firestore";
+import { useFirestore, useUser, setDocumentNonBlocking } from "@/firebase";
+import { collection, query, where, getDocs, doc, Timestamp } from "firebase/firestore";
 import { Loader2 } from "lucide-react";
 
 const MAX_FILE_SIZE = 1024 * 1024; // 1MB, Firestore's document limit
@@ -110,7 +110,9 @@ export function UploadReportForm() {
       const updatedReports = [...(patientData.reports || []), newReport];
       
       const docRef = doc(firestore, "patients", patientDoc.id);
-      setDoc(docRef, { reports: updatedReports }, { merge: true });
+
+      // Use the non-blocking update function which handles contextual errors
+      setDocumentNonBlocking(docRef, { reports: updatedReports }, { merge: true });
       
       toast({
         title: "Report Saved",
@@ -119,11 +121,12 @@ export function UploadReportForm() {
 
       form.reset();
     } catch (error) {
-      console.error("Error saving report:", error);
+      // This catch is now for general errors like finding the patient, not Firestore writes.
+      console.error("Error preparing to save report:", error);
       toast({
         variant: "destructive",
         title: "Operation Failed",
-        description: "An error occurred while saving the report. The file may be too large.",
+        description: "An unexpected error occurred before saving. Please check the console.",
       });
     } finally {
       setIsLoading(false);
@@ -174,7 +177,7 @@ export function UploadReportForm() {
                     <Input 
                       type="file" 
                       accept="application/pdf"
-                      onChange={(e) => field.onChange(e.target.files)}
+                      {...form.register("reportFile")}
                     />
                   </FormControl>
                   <FormMessage />
