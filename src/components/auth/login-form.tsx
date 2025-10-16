@@ -37,24 +37,44 @@ export function LoginForm() {
   });
 
   const handleSuccessfulLogin = async (email: string) => {
-    // Get role and features from GenAI tool via Server Action
-    const accessInfo = await determineUserAccess(email);
-    
-    // Store access info in sessionStorage
-    sessionStorage.setItem("userAccessInfo", JSON.stringify(accessInfo));
-    
-    // Redirect based on role
-    if (accessInfo.role === 'Admin') {
-      router.push("/admin");
-    } else if (accessInfo.role === 'Management') {
-      router.push("/management");
-    } else {
-      router.push("/doctor");
+    try {
+      // Get role and features from GenAI tool via Server Action
+      const accessInfo = await determineUserAccess(email);
+      
+      // Store access info in sessionStorage
+      sessionStorage.setItem("userAccessInfo", JSON.stringify(accessInfo));
+      
+      // Redirect based on role
+      if (accessInfo.role === 'Admin') {
+        router.push("/admin");
+      } else if (accessInfo.role === 'Management') {
+        router.push("/management");
+      } else {
+        router.push("/doctor");
+      }
+    } catch (e) {
+        console.error("Could not determine user access", e);
+        toast({
+            variant: "destructive",
+            title: "Access Error",
+            description: "Could not determine your role. Please contact support.",
+        });
+        setIsLoading(false);
     }
   };
 
   const onSubmit = async (data: LoginFormValues) => {
     setIsLoading(true);
+    if (!auth) {
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Authentication service not available.",
+      });
+      setIsLoading(false);
+      return;
+    }
+
     try {
       // 1. Attempt to sign in
       const userCredential = await signInWithEmailAndPassword(auth, data.email, data.password);
