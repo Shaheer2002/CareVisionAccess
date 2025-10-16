@@ -46,6 +46,8 @@ export function LoginForm() {
     // Redirect based on role
     if (accessInfo.role === 'Admin') {
       router.push("/admin");
+    } else if (accessInfo.role === 'Management') {
+      router.push("/management");
     } else {
       router.push("/dashboard");
     }

@@ -1,0 +1,99 @@
+"use client";
+
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import * as z from "zod";
+import { Button } from "@/components/ui/button";
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useToast } from "@/hooks/use-toast";
+import { UploadCloud } from "lucide-react";
+
+const uploadReportSchema = z.object({
+  patientId: z.string().min(1, "Patient ID is required."),
+  reportFile: z.any().refine((files) => files?.length > 0, "Report file is required."),
+});
+
+type UploadReportFormValues = z.infer<typeof uploadReportSchema>;
+
+export function UploadReportForm() {
+  const { toast } = useToast();
+  const form = useForm<UploadReportFormValues>({
+    resolver: zodResolver(uploadReportSchema),
+    defaultValues: {
+      patientId: "",
+      reportFile: undefined,
+    },
+  });
+
+  const onSubmit = (data: UploadReportFormValues) => {
+    console.log(data);
+    toast({
+      title: "Report Uploaded",
+      description: `Report for patient ${data.patientId} has been successfully uploaded.`,
+    });
+    form.reset();
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Upload Reports</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="patientId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Patient ID</FormLabel>
+                  <FormControl>
+                    <Input placeholder="Enter patient ID" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="reportFile"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Report File</FormLabel>
+                  <FormControl>
+                    <div className="flex items-center justify-center w-full">
+                        <label htmlFor="dropzone-file" className="flex flex-col items-center justify-center w-full h-32 border-2 border-dashed rounded-lg cursor-pointer bg-card hover:bg-muted">
+                            <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                                <UploadCloud className="w-8 h-8 mb-4 text-muted-foreground" />
+                                <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Choose Files</span> or drag and drop</p>
+                                <p className="text-xs text-muted-foreground">No file chosen</p>
+                            </div>
+                            <Input id="dropzone-file" type="file" className="hidden" onChange={(e) => field.onChange(e.target.files)} />
+                        </label>
+                    </div> 
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="flex justify-start">
+              <Button type="submit" className="bg-accent hover:bg-accent/90">
+                Upload Reports
+              </Button>
+            </div>
+          </form>
+        </Form>
+      </CardContent>
+    </Card>
+  );
+}
