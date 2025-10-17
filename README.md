@@ -7,7 +7,6 @@
 The core premise is to ensure that users can only access the data and tools relevant to their specific role, creating a secure and efficient workflow.
 
 ---
-
 ## 2. Tech Stack & Architecture
 
 -   **Framework**: [Next.js](https://nextjs.org/) (with App Router)
